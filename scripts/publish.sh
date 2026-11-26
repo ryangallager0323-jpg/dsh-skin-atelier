@@ -57,7 +57,7 @@ git remote remove origin >/dev/null 2>&1 || true
 git remote add origin "https://github.com/$OWNER/$REPO_NAME.git"
 git branch -M main
 git push -q "https://x-access-token:${GITHUB_TOKEN}@github.com/$OWNER/$REPO_NAME.git" main --tags
-echo "→ 代码已推送（含 tag $TAG）"
+echo "→ 代码已推送（含 tag ${TAG}）"
 
 # 3. topics
 api PUT "/repos/$OWNER/$REPO_NAME/topics" '{"names":["dsh-plugin","dsh-skin","deepseek-harness","theme"]}' >/dev/null
