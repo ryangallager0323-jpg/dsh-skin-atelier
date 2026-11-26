@@ -1,0 +1,6 @@
+# Atelier skin — a client-only presentation layer over the shipped Web composition.
+# The host half is intentionally empty; the browser half injects one stylesheet
+# and keeps it last in <head> so its tokens and rules win the cascade.
+- insert:
+    - id: skin-atelier
+      name: dsh-skin-atelier
