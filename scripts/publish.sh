@@ -91,19 +91,38 @@ if [ "${1:-}" = "--pr" ]; then
     exit 0
   fi
 
+  BRANCH="add-dsh-skin-atelier"
+
+  # 已经提过就直接收工
+  EXISTING="$(api GET "/repos/$UPSTREAM/pulls?state=open&head=${OWNER}:${BRANCH}" | jq -r 'if length > 0 then .[0].html_url else "" end')"
+  if [ -n "$EXISTING" ]; then
+    echo "→ PR 已存在：$EXISTING"
+    exit 0
+  fi
+
   echo "→ fork $UPSTREAM"
   api POST "/repos/$UPSTREAM/forks" '{}' >/dev/null || true
-  for i in $(seq 1 20); do
+  for i in $(seq 1 40); do
     api GET "/repos/$OWNER/awesome-dsh-plugin" | jq -e '.id' >/dev/null 2>&1 && break
     sleep 3
   done
 
+  BASE="$(api GET "/repos/$UPSTREAM" | jq -r '.default_branch')"
+
+  # 分支得先建：create-or-update-contents 不会替你建分支
+  if ! api GET "/repos/$OWNER/awesome-dsh-plugin/git/ref/heads/$BRANCH" | jq -e '.ref' >/dev/null 2>&1; then
+    SHA="$(api GET "/repos/$OWNER/awesome-dsh-plugin/git/ref/heads/$BASE" | jq -r '.object.sha')"
+    api POST "/repos/$OWNER/awesome-dsh-plugin/git/refs" "$(jq -n --arg r "refs/heads/$BRANCH" --arg s "$SHA" '{ref: $r, sha: $s}')" >/dev/null
+    echo "→ 已建分支 $BRANCH"
+  fi
+
   FILE="data/plugins/${OWNER}__${REPO_NAME}.yml"
   ENTRY="$(cat "$REPO_DIR/../atelier-release/market/entry.yml" | sed "s/OWNER/$OWNER/g")"
   B64="$(printf '%s' "$ENTRY" | base64 | tr -d '\n')"
-  api PUT "/repos/$OWNER/awesome-dsh-plugin/contents/$FILE" "$(jq -n --arg m "Add $REPO_NAME" --arg c "$B64" '{
-    message: $m, content: $c, branch: "add-dsh-skin-atelier"
-  }')" >/dev/null
+  OLD_SHA="$(api GET "/repos/$OWNER/awesome-dsh-plugin/contents/$FILE?ref=$BRANCH" | jq -r '.sha // empty')"
+  api PUT "/repos/$OWNER/awesome-dsh-plugin/contents/$FILE" "$(jq -n \
+    --arg m "Add $REPO_NAME" --arg c "$B64" --arg b "$BRANCH" --arg s "$OLD_SHA" \
+    '{message: $m, content: $c, branch: $b} + (if $s == "" then {} else {sha: $s} end)')" >/dev/null
   echo "→ 已提交 $FILE"
 
   PR_BODY="$(sed "s/OWNER/$OWNER/g" "$REPO_DIR/../atelier-release/market/PR.md")"
